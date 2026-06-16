@@ -93,7 +93,18 @@ export async function GET(request: Request) {
       )
     }
 
-    // Fetch all whatsapp configs to check verify tokens
+    // Fast-path: check env var first — no DB round-trip needed.
+    // Set WEBHOOK_VERIFY_TOKEN in Vercel environment variables to match
+    // whatever token you put in the Meta webhook settings.
+    const envToken = process.env.WEBHOOK_VERIFY_TOKEN
+    if (envToken && verifyToken === envToken) {
+      return new Response(challenge, {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    }
+
+    // Fallback: check against encrypted tokens stored in DB
     const { data: configs, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')
       .select('id, verify_token')
